@@ -4,14 +4,18 @@ set -euo pipefail
 # Only this step reads GitHub. Keep the model outside the checkout.
 context="$RUNNER_TEMP/review"
 mkdir -p "$context"
+rm -f "$context/browser.txt"
+bash .github/scripts/review-ci.sh
 cp REVIEW.md AGENTS.md GLOSSARY.md "$context/"
-gh pr view "$NUMBER" --json title,body,headRefOid,comments,reviews,commits,statusCheckRollup > "$context/pr.json"
+gh pr view "$NUMBER" --json title,body,headRefOid,comments,reviews,statusCheckRollup > "$context/pr.json"
 jq -e --arg sha "$HEAD_SHA" '.headRefOid == $sha' "$context/pr.json" >/dev/null
 gh pr diff "$NUMBER" > "$context/pr.diff"
 gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/comments" \
   --jq '.[] | {path,line,body,user:.user.login}' > "$context/lines.jsonl"
-gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA" \
-  --jq '.workflow_runs[] | {name,head_sha,status,conclusion,html_url,artifacts_url}' > "$context/runs.jsonl"
+# GitHub's messageHeadline can move the ticket suffix into messageBody.
+gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/commits" |
+  jq -r '.[] | .sha + " " + (.commit.message | split("\n")[0])' > "$context/commits.txt"
+grep -q "^$HEAD_SHA " "$context/commits.txt"
 
 # Resolve only local issue numbers. Include comment URLs to identify the approval.
 jq -r '.body | scan("(?:#|/issues/)([1-9][0-9]*)") | .[0]' "$context/pr.json" |
