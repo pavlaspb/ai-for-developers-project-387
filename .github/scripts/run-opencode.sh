@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${OPENCODE_API_KEY:?Set OPENCODE_API_KEY in Actions secrets}"
+: "${OPENAI_API_KEY:?Set OPENCODE_API_KEY in Actions secrets}"
 
 for skill in to-spec to-tickets implement-spec; do
   test -s ".agents/skills/$skill/SKILL.md"
 done
 
-model=opencode/deepseek-v4.1-flash-free
+model=openai/gpt-6.1-terra
 export OPENCODE_CONFIG_CONTENT
 OPENCODE_CONFIG_CONTENT=$(jq -nc --arg m "$model" \
   '{small_model:$m, permissions:[{action:"question",resource:"*",effect:"deny"}]}')
@@ -32,7 +32,7 @@ opencode run --standalone --auto --archived --format json --model "$model" \
   "$prompt" </dev/null > "$log" || status=$?
 
 if jq -es 'any(.[]; .type == "error" and .error.status == 429)' "$log" >/dev/null; then
-  echo "::error::Free model rate limit reached (429). Retry later."
+  echo "::error::OpenAI returned 429. Check the API balance, key budget and rate limits."
   exit 1
 fi
 if [[ $status != 0 ]] || jq -es 'any(.[]; .type == "error")' "$log" >/dev/null; then

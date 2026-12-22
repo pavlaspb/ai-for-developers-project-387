@@ -20,7 +20,7 @@
 
 ## OpenCode в GitHub Actions
 
-[OpenCode](.github/workflows/opencode.yml) отвечает на вопросы, готовит спецификации и тикеты, вносит правки в PR. На раннере с Node.js 24 установлен CLI `@opencode/cli@2.5.1`. Для ответа и заголовка сессии [скрипт запуска](.github/scripts/run-opencode.sh) выбирает `opencode/deepseek-v4.1-flash-free`. Когда бесплатный лимит исчерпан, задание останавливается с ошибкой 429. Платного резервного варианта нет.
+[OpenCode](.github/workflows/opencode.yml) отвечает на вопросы, готовит спецификации и тикеты, вносит правки в PR. На раннере с Node.js 24 установлен CLI `@opencode/cli@2.5.1`. Для ответа и заголовка сессии [скрипт запуска](.github/scripts/run-opencode.sh) выбирает `openai/gpt-6.1-terra`. Запросы расходуют API-кредиты проекта OpenAI. При ошибке 429 проверьте остаток кредитов, лимит ключа и частоту запросов. Автоматического перехода на другую модель нет.
 
 Оставьте новый комментарий в задаче или обсуждении PR (`issue_comment`) либо у строки изменений (`pull_request_review_comment`). Начните с `/oc` или `/opencode` и пробела.
 
@@ -34,7 +34,7 @@
 
 На раннере используются [проектные скиллы](.agents/skills/), включая `to-spec`, `to-tickets` и `implement-spec`. [Правила OpenCode](opencode.json) запрещают файловым инструментам выходить за пределы проекта, кроме `~/.agents/skills/`. Это ограничение не изолирует оболочку. Не включайте личные данные и секреты в запросы и обсуждения. Для задач и ответов используется встроенный `GITHUB_TOKEN`. У задания есть `contents: read`, `issues: write` и `pull-requests: write`.
 
-В [секретах Actions](https://github.com/pavlaspb/ai-for-developers-project-387/settings/secrets/actions) укажите `OPENCODE_API_KEY` с правом Models only для авторизации в OpenCode. Для отправки веток и создания PR в `AGENT_GITHUB_TOKEN` сохраните короткоживущий fine-grained токен только этого репозитория с правами чтения и записи для Contents и Pull requests.
+В [секретах Actions](https://github.com/pavlaspb/ai-for-developers-project-387/settings/secrets/actions) сохраните в `OPENCODE_API_KEY` отдельный проектный ключ OpenAI с правом записи для Responses (`/v1/responses`). Только шаг Run OpenCode получает его в переменной `OPENAI_API_KEY`. Задайте срок действия и лимит расходов. Перед истечением срока обновите секрет, если агент ещё нужен. Для отправки веток и создания PR в `AGENT_GITHUB_TOKEN` сохраните короткоживущий fine-grained токен только этого репозитория с правами чтения и записи для Contents и Pull requests.
 
 ## Сценарий бронирования
 
