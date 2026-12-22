@@ -59,6 +59,34 @@ test('встречи в Белграде загружаются при откр�
   await screen.findByText('Предстоящих встреч нет')
 })
 
+test('поиск по части имени и псевдонима сохраняет порядок встреч и скрывает пустые даты', async () => {
+  const bookings = [
+    call,
+    {
+      ...call, id: '224854e4-683a-4049-b30d-c58093353b2d', guestName: 'Олег',
+      start: new Date('2027-03-08T09:00:00Z'), end: new Date('2027-03-08T09:30:00Z'),
+    },
+    {
+      ...call, id: '44e70e97-b50e-4067-b39b-e94bbd72fd28', guestName: 'Борис',
+      start: new Date('2027-03-09T09:00:00Z'), end: new Date('2027-03-09T09:30:00Z'),
+    },
+  ]
+  vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue({ ...schedule, bookings })
+  openSchedule()
+  await screen.findByText('Олег')
+  const search = screen.getByRole('searchbox', { name: 'Поиск по имени гостя' })
+  fireEvent.change(search, { target: { value: '  иС  ' } })
+
+  const days = screen.getAllByRole('heading', { level: 2 })
+  expect(days).toHaveLength(2)
+  expect(days[0].textContent).toContain('5 марта 2027')
+  expect(days[1].textContent).toContain('9 марта 2027')
+  const meetings = screen.getAllByRole('listitem')
+  expect(meetings).toHaveLength(2)
+  within(meetings[0]).getByText('Лиса')
+  within(meetings[1]).getByText('Борис')
+})
+
 async function openTypes() {
   vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue(schedule)
   vi.spyOn(MeetingTypesApi.prototype, 'listMeetingTypes').mockResolvedValue([])
