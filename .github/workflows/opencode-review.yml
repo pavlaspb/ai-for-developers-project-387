@@ -10,8 +10,12 @@ jobs:
     if: >-
       github.repository == 'pavlaspb/ai-for-developers-project-387' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'pavlaspb' &&
-      github.actor == 'pavlaspb' && github.triggering_actor == 'pavlaspb'
+      ((github.event.pull_request.user.login == 'pavlaspb' &&
+        github.actor == 'pavlaspb' && github.triggering_actor == 'pavlaspb') ||
+       (github.event.pull_request.user.id == 41898282 &&
+        github.actor == 'github-actions[bot]' &&
+        (github.triggering_actor == 'github-actions[bot]' || github.triggering_actor == 'pavlaspb') &&
+        github.head_ref == 'release-please--branches--main' && github.base_ref == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     concurrency:
@@ -30,8 +34,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.user.id == 41898282 && github.event.pull_request.base.sha || github.event.pull_request.head.sha }}
           persist-credentials: false
+      - name: Verify release-please changes before accessing the model
+        if: github.event.pull_request.user.id == 41898282
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/verify-release.sh
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
