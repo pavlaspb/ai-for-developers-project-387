@@ -96,16 +96,7 @@ jobs:
           COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_BODY: ${{ github.event.comment.body }}
           COMMENT_URL: ${{ github.event.comment.html_url }}
-        run: |
-          test -n "$OPENAI_API_KEY" || exit 1
-          status=0
-          timeout --kill-after=30s 20m bash .github/scripts/run-opencode.sh || status=$?
-          if [[ $status == 124 || $status == 137 ]]; then
-            echo "reason=timeout" >> "$GITHUB_OUTPUT"
-          else
-            echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
-          fi
-          exit "$status"
+        run: bash .github/scripts/agent-step.sh model
 
       - name: Detect changes
         id: changes
@@ -117,11 +108,13 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Demonstrate missing behavior on the base UI
+        id: baseline
         if: steps.changes.outputs.present == 'true' && needs.access.outputs.branch == '' && contains(github.event.comment.body, 'implement-spec')
-        run: bash .github/scripts/check-owner-tests.sh
+        run: bash .github/scripts/agent-step.sh check bash .github/scripts/check-owner-tests.sh
       - name: Check changes
+        id: check
         if: steps.changes.outputs.present == 'true'
-        run: mise run check
+        run: bash .github/scripts/agent-step.sh check mise run check
 
       - name: Push changes and open or update the PR
         if: steps.changes.outputs.present == 'true'
@@ -138,5 +131,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ job.status }}
           PR_BRANCH: ${{ needs.access.outputs.branch }}
-          REASON: ${{ steps.budget.outputs.reason || steps.model.outputs.reason }}
+          REASON: >-
+            ${{ steps.budget.outputs.reason || steps.model.outputs.reason ||
+                steps.baseline.outputs.reason || steps.check.outputs.reason ||
+                steps.publish.outputs.reason || (steps.changes.outcome == 'failure' && 'agent_failed') || 'infra' }}
         run: bash .github/scripts/agent-result.sh
