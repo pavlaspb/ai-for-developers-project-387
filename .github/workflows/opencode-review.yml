@@ -13,7 +13,7 @@ jobs:
       github.event.pull_request.user.login == 'pavlaspb' &&
       github.actor == 'pavlaspb' && github.triggering_actor == 'pavlaspb'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 35
     concurrency:
       group: review-${{ github.event.pull_request.number }}
       cancel-in-progress: true
