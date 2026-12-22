@@ -3,6 +3,8 @@ set -euo pipefail
 
 for file in .github/scripts/*.sh; do bash -n "$file"; done
 bash .github/scripts/test-review.sh
+bash .github/scripts/test-release-review.sh
+bash .github/scripts/test-agent-step.sh
 RUNNER_TEMP=$(mktemp -d)
 export RUNNER_TEMP
 trap 'rm -rf "$RUNNER_TEMP"' EXIT
