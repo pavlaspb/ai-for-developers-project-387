@@ -1,10 +1,12 @@
 package io.github.pavlaspb.calendar;
 
+import java.nio.file.Path;
 import java.time.Clock;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Tracing;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +35,8 @@ class OwnerBookingsBrowserIT {
 		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
 			var owner = browser.newPage(new Browser.NewPageOptions()
 					.setTimezoneId("Asia/Tokyo").setViewportSize(375, 820));
+			owner.context().tracing().start(new Tracing.StartOptions()
+					.setScreenshots(true).setSnapshots(true));
 			owner.clock().setFixedTime(clock.millis());
 			owner.navigate(site + "/admin");
 			assertThat(owner.getByText("Предстоящих встреч нет")).isVisible();
@@ -86,6 +90,8 @@ class OwnerBookingsBrowserIT {
 			assertThat(row).containsText("fox@example.org");
 			assertThat(row).containsText("Обсудим проект");
 			assertEquals(true, owner.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
+			owner.context().tracing().stop(new Tracing.StopOptions()
+					.setPath(Path.of("target", "owner-bookings-trace.zip")));
 		}
 	}
 }
