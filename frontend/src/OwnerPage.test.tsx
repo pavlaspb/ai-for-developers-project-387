@@ -123,27 +123,31 @@ test('поиск по части имени и псевдонима сохран
   within(meetings[1]).getByText('Борис')
 })
 
-test('поиск учитывает варианты греческой сигмы и ищет спецсимволы буквально', async () => {
+test.each([
+  { guestName: 'ΚΩΣΤΑΣ', queries: ['ΚΩΣ', 'κως', '  κωσ  '] },
+  { guestName: 'Roſa', queries: ['S', 's'] },
+  { guestName: 'Rosa', queries: ['ſ'] },
+])('поиск находит $guestName без учёта регистра и ищет спецсимволы буквально', async ({ guestName, queries }) => {
   const bookings = [
     call,
-    { ...next, guestName: 'ΚΩΣΤΑΣ' },
+    { ...next, guestName },
     { ...next, id: '224854e4-683a-4049-b30d-c58093353b2d', guestName: 'А.*Б' },
   ]
   vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue({ ...schedule, bookings })
   openSchedule()
-  await screen.findByText('ΚΩΣΤΑΣ')
+  await screen.findByText(guestName)
   const search = screen.getByRole('searchbox', { name: 'Поиск по имени гостя' })
 
-  for (const value of ['ΚΩΣ', 'κως', '  κωσ  ']) {
+  for (const value of queries) {
     fireEvent.change(search, { target: { value } })
-    screen.getByText('ΚΩΣΤΑΣ')
+    screen.getByText(guestName)
     expect(screen.queryByText('Лиса')).toBeNull()
     expect(screen.queryByText('А.*Б')).toBeNull()
   }
 
   fireEvent.change(search, { target: { value: '.*' } })
   screen.getByText('А.*Б')
-  expect(screen.queryByText('ΚΩΣΤΑΣ')).toBeNull()
+  expect(screen.queryByText(guestName)).toBeNull()
   expect(screen.queryByText('Лиса')).toBeNull()
 })
 
