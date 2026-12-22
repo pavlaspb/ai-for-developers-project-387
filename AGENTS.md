@@ -16,7 +16,7 @@
 
 ## Agent skills
 
-Скиллы проекта находятся в `.agents/skills/`. В Codex явно указывай нужный скилл через `$`, например `$wayfinder`, `$to-spec`, `$to-tickets` или `$implement-spec`.
+Скиллы проекта находятся в `.agents/skills/`. В Codex явно указывай нужный скилл через `$`, например `$wayfinder`, `$to-spec`, `$to-tickets` или `$implement-spec`. В GitHub Actions передай OpenCode название скилла в комментарии, например `/oc запусти скилл to-tickets по спецификации из этой задачи`.
 
 ### Issue tracker
 
