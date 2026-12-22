@@ -1,0 +1,270 @@
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 0;
+  font-weight: 800;
+  font-size: 1.3rem;
+  letter-spacing: -.04em;
+}
+
+.hero, .catalog {
+  background: radial-gradient(ellipse at 100% 100%, #d5fbf7, transparent 52%),
+    linear-gradient(110deg, #f1f7ff, #e4f2ff);
+  border-radius: 32px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: clamp(40px, 4.3vw, 60px) 2.5% clamp(40px, 4.3vw, 60px) 6%;
+}
+
+h1 {
+  font-size: clamp(2.25rem, 4.7vw, 3.75rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.055em;
+}
+
+h1 span {
+  display: block;
+  color: var(--blue);
+}
+
+p {
+  color: #485d7c;
+  line-height: 1.55;
+}
+
+h1 + p {
+  margin-top: 22px;
+  max-width: 25em;
+  font-size: clamp(1rem, 1.5vw, 1.18rem);
+  font-weight: 500;
+}
+
+.action {
+  display: inline-flex;
+  gap: 18px;
+  align-items: center;
+  padding: 17px 26px;
+  margin-top: 30px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+  border-radius: 15px;
+  color: white;
+  background: var(--blue);
+  box-shadow: 0 7px 16px #185bea29;
+  text-decoration: none;
+}
+
+button.action {
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
+}
+
+.catalog [role="alert"] {
+  margin-top: 24px;
+}
+
+.action:hover {
+  background: #0c46c9;
+}
+
+.action:focus-visible {
+  outline: 3px solid #10254a;
+  outline-offset: 4px;
+}
+
+.illustration {
+  width: 100%;
+  height: auto;
+}
+
+.steps {
+  margin-top: clamp(40px, 4vw, 60px);
+  text-align: center;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -.045em;
+  font-weight: 800;
+}
+
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  padding: 0;
+  margin-top: 32px;
+  gap: 20px;
+}
+
+.steps li {
+  position: relative;
+}
+
+.steps svg {
+  width: 60px;
+  padding: 14px;
+  border-radius: 18px;
+  color: var(--blue);
+  background: #e6f0ff;
+  stroke-width: 1.7;
+}
+
+.steps li:nth-child(2) svg {
+  color: #00988f;
+  background: #d6faf4;
+}
+
+.steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 29px;
+  right: calc(72% + 10px);
+  width: 56%;
+  border-top: 2px dashed #c4daf9;
+}
+
+h3 {
+  margin: 14px 0 8px;
+  font-size: 1.25rem;
+  letter-spacing: -.03em;
+}
+
+.steps p {
+  margin: auto;
+  max-width: 19em;
+}
+
+.catalog {
+  padding: clamp(32px, 5vw, 64px) clamp(12px, 3vw, 32px);
+  text-align: center;
+}
+
+.catalog h1 {
+  margin-top: 24px;
+  font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.catalog > p {
+  margin-inline: auto;
+}
+
+.catalog .back {
+  display: inline-block;
+  margin-top: 32px;
+  color: var(--blue);
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.meeting-types {
+  list-style: none;
+  margin: 36px auto 0;
+  padding: 0;
+  max-width: 760px;
+  display: grid;
+  gap: 16px;
+  text-align: left;
+}
+
+.meeting-types li {
+  position: relative;
+  background: white;
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 32px);
+  box-shadow: 0 6px 20px #10254a0a;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  overflow-wrap: anywhere;
+}
+
+.meeting-types h2 {
+  flex: 1 1 15rem;
+  font-size: 1.5rem;
+  letter-spacing: -.035em;
+}
+
+.duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  color: #0c46c9;
+  background: #e9f2ff;
+  border-radius: 20px;
+  padding: 6px 12px;
+}
+
+.meeting-types p {
+  width: 100%;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  header {
+    padding: 18px 0;
+    font-size: 1.125rem;
+  }
+
+  .hero {
+    grid-template-columns: 100%;
+    padding: 36px 16px 12px;
+    text-align: center;
+    border-radius: 24px;
+  }
+
+  h1 {
+    font-size: clamp(1.875rem, 9.8vw, 3rem);
+  }
+
+  h1 + p {
+    margin: 18px auto 0;
+  }
+
+  .action {
+    margin-top: 24px;
+    padding: 15px 18px;
+    font-size: 1rem;
+    gap: 12px;
+  }
+
+  .illustration {
+    max-width: 360px;
+    margin: 12px auto 0;
+  }
+
+  .steps ol {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+
+  .steps li + li::before {
+    display: none;
+  }
+}
+
+.pick-time {
+  color: var(--blue);
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.pick-time::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+.pick-time:is(:hover, :focus-visible)::after {
+  outline: 2px solid var(--blue);
+}

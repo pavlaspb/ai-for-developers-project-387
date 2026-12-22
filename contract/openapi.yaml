@@ -1,0 +1,481 @@
+openapi: 3.0.0
+info:
+  title: Календарь звонков
+  version: 0.0.0
+tags:
+  - name: MeetingTypes
+  - name: GuestCalendar
+  - name: Bookings
+paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingConfirmation'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ValidationError'
+                  - $ref: '#/components/schemas/InvalidSlot'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFound'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingConflict'
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBooking'
+    get:
+      operationId: listBookings
+      description: Незавершённые встречи всех типов по возрастанию начала.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerSchedule'
+      tags:
+        - Bookings
+  /api/bookings/{id}:
+    get:
+      operationId: getBooking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDetails'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingNotFound'
+      tags:
+        - Bookings
+  /api/meeting-types:
+    get:
+      operationId: listMeetingTypes
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+      tags:
+        - MeetingTypes
+    post:
+      operationId: createMeetingType
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeAlreadyExists'
+      tags:
+        - MeetingTypes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMeetingType'
+  /api/meeting-types/{id}:
+    get:
+      operationId: getMeetingType
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFound'
+      tags:
+        - GuestCalendar
+  /api/meeting-types/{id}/slots:
+    get:
+      operationId: listSlots
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingWindow'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingTypeNotFound'
+      tags:
+        - GuestCalendar
+components:
+  schemas:
+    BookingConfirmation:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - title
+        - start
+        - end
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+    BookingConflict:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - SLOT_BUSY
+            - SLOT_STARTED
+            - TOO_SOON
+            - IDEMPOTENCY_KEY_REUSED
+        message:
+          type: string
+    BookingDetails:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - title
+        - start
+        - end
+        - guestName
+        - guestEmail
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+        comment:
+          type: string
+    BookingNotFound:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - BOOKING_NOT_FOUND
+        message:
+          type: string
+    BookingWindow:
+      type: object
+      required:
+        - ownerTimeZone
+        - windowStart
+        - windowEnd
+        - slots
+      properties:
+        ownerTimeZone:
+          type: string
+        windowStart:
+          type: string
+          format: date-time
+        windowEnd:
+          type: string
+          format: date-time
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'
+    Id:
+      type: string
+      format: uuid
+    InvalidSlot:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - OUTSIDE_WINDOW
+            - OUTSIDE_WORKING_HOURS
+            - OFF_GRID
+        message:
+          type: string
+    MeetingType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+          description: 1–100 символов после обрезки внешних пробелов.
+        description:
+          type: string
+          description: 1–500 символов после обрезки внешних пробелов.
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 45
+            - 60
+    MeetingTypeAlreadyExists:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - MEETING_TYPE_ALREADY_EXISTS
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+    MeetingTypeNotFound:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - MEETING_TYPE_NOT_FOUND
+        message:
+          type: string
+    NewBooking:
+      type: object
+      required:
+        - meetingTypeId
+        - start
+        - guestName
+        - guestEmail
+      properties:
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        start:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+          description: 1–100 символов после обрезки внешних пробелов.
+        guestEmail:
+          type: string
+          description: Email до 254 символов после обрезки внешних пробелов.
+        comment:
+          type: string
+          description: До 500 символов. Пустой комментарий равнозначен отсутствующему.
+    NewMeetingType:
+      type: object
+      required:
+        - title
+        - description
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          description: 1–100 символов после обрезки внешних пробелов.
+        description:
+          type: string
+          description: 1–500 символов после обрезки внешних пробелов.
+        durationMinutes:
+          type: number
+          enum:
+            - 15
+            - 30
+            - 45
+            - 60
+    OwnerSchedule:
+      type: object
+      required:
+        - ownerTimeZone
+        - serverNow
+        - bookings
+      properties:
+        ownerTimeZone:
+          type: string
+        serverNow:
+          type: string
+          format: date-time
+        bookings:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpcomingBooking'
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+        - status
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - AVAILABLE
+            - BUSY
+            - TOO_SOON
+    UpcomingBooking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - title
+        - start
+        - end
+        - guestName
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        meetingTypeId:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+    ValidationError:
+      type: object
+      required:
+        - code
+        - fields
+      properties:
+        code:
+          type: string
+          enum:
+            - VALIDATION_ERROR
+        fields:
+          type: object
+          additionalProperties:
+            type: string
