@@ -8,11 +8,15 @@ reply="$RUNNER_TEMP/reply.md"
 title=$(head -n 1 "$reply")
 if [[ ! $title =~ ^[a-z]+(\([a-z0-9_-]+\))?!?:\ .+\ \(#[1-9][0-9]*\)$ ]]; then
   echo "::error::Expected Conventional Commits title ending with (#N)"
+  echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
   exit 1
 fi
 if [[ -z "$PR_BRANCH" ]]; then
   for section in Проверки Риск Откат; do
-    grep -q "^## $section" "$reply"
+    if ! grep -q "^## $section" "$reply"; then
+      echo "reason=agent_failed" >> "$GITHUB_OUTPUT"
+      exit 1
+    fi
   done
 fi
 git config user.name opencode-agent
