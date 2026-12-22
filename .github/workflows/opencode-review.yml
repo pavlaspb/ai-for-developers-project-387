@@ -1,0 +1,57 @@
+name: OpenCode review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  review:
+    if: >-
+      github.repository == 'pavlaspb/ai-for-developers-project-387' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'pavlaspb' &&
+      github.actor == 'pavlaspb' && github.triggering_actor == 'pavlaspb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency:
+      group: review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+      checks: read
+      statuses: read
+      pull-requests: write
+    env:
+      NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --global @opencode/cli@2.5.1
+      - name: Collect REVIEW.md, PR, issues, approval and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/review-context.sh
+      - name: Review with REVIEW.md
+        timeout-minutes: 14
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: bash .github/scripts/run-opencode.sh review
+      - name: Publish only for the reviewed revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(gh pr view "$NUMBER" --json headRefOid --jq .headRefOid)
+          [[ "$current" == "$HEAD_SHA" ]] || exit 0
+          echo "### Авторевью · $HEAD_SHA" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/reply.md" >> "$RUNNER_TEMP/report.md"
+          gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/report.md"
