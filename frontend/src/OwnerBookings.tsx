@@ -6,6 +6,7 @@ type Schedule = OwnerSchedule & { receivedAt: number, now: number }
 
 export default function OwnerBookings() {
   const [schedule, setSchedule] = useState<Schedule | 'loading' | 'error'>('loading')
+  const [query, setQuery] = useState('')
   const [revision, setRevision] = useState(0)
 
   const refresh = useCallback(() => setRevision(value => value + 1), [])
@@ -59,9 +60,11 @@ export default function OwnerBookings() {
   const timeZone = schedule.ownerTimeZone
   const date = new Intl.DateTimeFormat('ru', { timeZone, dateStyle: 'long' })
   const time = new Intl.DateTimeFormat('ru', { timeZone, timeStyle: 'short' })
+  const upcoming = schedule.bookings.filter(booking => booking.end.getTime() > schedule.now)
+  const searchTerm = query.trim().toLowerCase()
   const days = new Map<string, UpcomingBooking[]>()
-  for (const booking of schedule.bookings) {
-    if (booking.end.getTime() <= schedule.now) continue
+  for (const booking of upcoming) {
+    if (!booking.guestName.toLowerCase().includes(searchTerm)) continue
     const day = date.format(booking.start)
     if (!days.has(day)) days.set(day, [])
     days.get(day)?.push(booking)
@@ -73,7 +76,14 @@ export default function OwnerBookings() {
         <p>Время встреч · {timeZone}</p>
         <button className="copy" onClick={refresh}>Обновить</button>
       </div>
-      {days.size === 0 && <p>Предстоящих встреч нет</p>}
+      <div className="guest-search">
+        <label htmlFor="guest-search">Поиск по имени гостя</label>
+        <input type="search" id="guest-search" value={query} onChange={event => setQuery(event.target.value)} />
+        <button className="copy" disabled={!query} onClick={() => setQuery('')}>Очистить поиск</button>
+      </div>
+      {days.size === 0 && (
+        <p role="status">{upcoming.length === 0 ? 'Предстоящих встреч нет' : 'Встреч с таким именем гостя не найдено'}</p>
+      )}
       {Array.from(days, ([day, bookings]) => (
         <Fragment key={day}>
           <h2>{day}</h2>

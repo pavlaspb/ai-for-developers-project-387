@@ -87,6 +87,25 @@ test('поиск по части имени и псевдонима сохран
   within(meetings[1]).getByText('Борис')
 })
 
+test('очистка, пустой запрос и пробелы возвращают всё расписание без обращений к API', async () => {
+  const list = vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue(schedule)
+  const get = vi.spyOn(BookingsApi.prototype, 'getBooking')
+  openSchedule()
+  const search = await screen.findByRole('searchbox', { name: 'Поиск по имени гостя' })
+  for (const value of ['   ', '']) {
+    fireEvent.change(search, { target: { value: 'Волк' } })
+    expect(screen.queryByText('Лиса')).toBeNull()
+    fireEvent.change(search, { target: { value } })
+    screen.getByText('Лиса')
+  }
+  fireEvent.change(search, { target: { value: 'Волк' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить поиск' }))
+  screen.getByDisplayValue('')
+  screen.getByText('Лиса')
+  expect(list).toHaveBeenCalledTimes(1)
+  expect(get).not.toHaveBeenCalled()
+})
+
 async function openTypes() {
   vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue(schedule)
   vi.spyOn(MeetingTypesApi.prototype, 'listMeetingTypes').mockResolvedValue([])
@@ -138,6 +157,21 @@ test('форма сохраняет ввод и показывает ошибк�
 })
 
 const details = { ...call, guestEmail: 'fox@example.org', comment: 'Вопрос' }
+
+test('поиск не учитывает название встречи, почту и комментарий даже после просмотра деталей', async () => {
+  vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue(schedule)
+  vi.spyOn(BookingsApi.prototype, 'getBooking').mockResolvedValue(details)
+  openSchedule()
+  fireEvent.click(await screen.findByRole('button', { name: 'Подробнее' }))
+  await screen.findByText('fox@example.org')
+  const search = screen.getByRole('searchbox', { name: 'Поиск по имени гостя' })
+  for (const value of ['Знакомство', 'fox', 'Вопрос']) {
+    fireEvent.change(search, { target: { value } })
+    screen.getByText('Встреч с таким именем гостя не найдено')
+    expect(screen.queryByText('Предстоящих встреч нет')).toBeNull()
+    expect(screen.queryByRole('listitem')).toBeNull()
+  }
+})
 
 test('сбой деталей не скрывает список, повтор раскрывает контакты, а 404 обновляет встречи', async () => {
   vi.spyOn(BookingsApi.prototype, 'listBookings')

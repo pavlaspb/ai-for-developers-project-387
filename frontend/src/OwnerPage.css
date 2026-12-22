@@ -50,7 +50,7 @@
   box-shadow: 0 6px 20px #10254a0a;
 }
 
-.owner form > label, .owner legend {
+.owner form > label, .owner legend, .guest-search label {
   display: block;
   font-weight: 700;
   padding: 0 0 8px;
@@ -60,7 +60,7 @@
   margin: 20px 0 0;
 }
 
-.owner form > input, .owner textarea, .owner fieldset label {
+.owner form > input, .owner textarea, .owner fieldset label, .guest-search input {
   font: inherit;
   color: inherit;
   border: 1px solid #b7c9df;
@@ -187,6 +187,30 @@
   flex-wrap: wrap;
   gap: 4px 16px;
   margin-bottom: 16px;
+}
+
+.guest-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin-bottom: 16px;
+}
+
+.guest-search label {
+  width: 100%;
+}
+
+.guest-search input {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 30rem;
+}
+
+.guest-search .copy:disabled {
+  color: #485d7c;
+  cursor: default;
+  text-decoration: none;
 }
 
 .owner-bookings h2 {
