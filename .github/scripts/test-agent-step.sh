@@ -36,6 +36,27 @@ expect_step reason=agent_failed 1 check bash -c 'echo "Tests run: 1, Failures: 1
 expect_step reason=infra 1 check bash -c 'echo "[install:chromium] wget: Failed to fetch https://repo.maven.apache.org/maven2/apache-maven-3.10.2-bin.zip" >&2; exit 1'
 grep -q "wget: Failed to fetch" "$RUNNER_TEMP/log"
 expect_step reason=infra 2 check bash -c 'echo "npm error code EAI_AGAIN"; exit 2'
+expect_step reason=agent_failed 7 check bash -c '
+  printf "%s\n" "npm error code ECONNRESET" "Retry succeeded" "Tests run: 3, Failures: 1"
+  exit 7
+'
+printf '%s\n' 'npm error code ECONNRESET' 'Retry succeeded' 'Tests run: 3, Failures: 1' |
+  cmp - "$RUNNER_TEMP/log"
+expect_step reason=agent_failed 1 check bash -c '
+  echo "[test:backend] Tests run: 3, Failures: 0, Errors: 1"
+  echo "[install:frontend] npm error code ECONNRESET"
+  exit 1
+'
+expect_step reason=agent_failed 1 check bash -c '
+  printf "[test:frontend] Test Files  \033[31m1 failed\033[0m | 2 passed (3)\n"
+  echo "[install:chromium] wget: Failed to fetch https://repo.maven.apache.org/maven.zip"
+  exit 1
+'
+expect_step reason=infra 2 check bash -c '
+  echo "[test:frontend] Test Files  3 passed (3)"
+  echo "[install:frontend] npm error code EAI_AGAIN"
+  exit 2
+'
 
 # Invalid model output must fail before Git or GitHub is called.
 export GH_TOKEN=test-only PR_BRANCH='' NUMBER=14 GITHUB_RUN_ID=123 DEFAULT_BRANCH=main

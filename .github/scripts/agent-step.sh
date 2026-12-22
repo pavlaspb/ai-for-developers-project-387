@@ -23,10 +23,22 @@ case "$stage" in
     trap 'rm -f "$log"' EXIT
     "$@" 2>&1 | tee "$log" || code=$?
     if [[ $code == 0 ]]; then exit 0; fi
-    reason=agent_failed
-    if [[ $code == 126 || $code == 127 ]] ||
-       grep -Eq 'wget: Failed to fetch https?://|Could not transfer artifact |npm (ERR!|error) code (EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT)|curl: \((6|7|28)\)' "$log"; then
+    if [[ $code == 126 || $code == 127 ]]; then
       reason=infra
+    else
+      # Parallel mise output can interleave failed tests and download retries.
+      # Strip colours only for matching, leaving the original log intact.
+      reason=$(awk '
+        { gsub(/\033\[[0-9;]*m/, "") }
+        /Tests run: [0-9]+, Failures: [1-9]/ { failed = 1 }
+        /Tests run: [0-9]+, Failures: [0-9]+, Errors: [1-9]/ { failed = 1 }
+        /(Test Files|Tests)[[:space:]]+[1-9][0-9]*[[:space:]]+failed/ { failed = 1 }
+        /(^|[[:space:]])FAIL[[:space:]]/ { failed = 1 }
+        /wget: Failed to fetch https?:\/\/|Could not transfer artifact / { network = 1 }
+        /npm (ERR!|error) code (EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT)/ { network = 1 }
+        /curl: \((6|7|28)\)/ { network = 1 }
+        END { print (network && !failed) ? "infra" : "agent_failed" }
+      ' "$log")
     fi ;;
   *) exit 2 ;;
 esac
