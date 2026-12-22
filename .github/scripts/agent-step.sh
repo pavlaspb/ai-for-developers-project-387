@@ -26,19 +26,7 @@ case "$stage" in
     if [[ $code == 126 || $code == 127 ]]; then
       reason=infra
     else
-      # Parallel mise output can interleave failed tests and download retries.
-      # Strip colours only for matching, leaving the original log intact.
-      reason=$(awk '
-        { gsub(/\033\[[0-9;]*m/, "") }
-        /Tests run: [0-9]+, Failures: [1-9]/ { failed = 1 }
-        /Tests run: [0-9]+, Failures: [0-9]+, Errors: [1-9]/ { failed = 1 }
-        /(Test Files|Tests)[[:space:]]+[1-9][0-9]*[[:space:]]+failed/ { failed = 1 }
-        /(^|[[:space:]])FAIL[[:space:]]/ { failed = 1 }
-        /wget: Failed to fetch https?:\/\/|Could not transfer artifact / { network = 1 }
-        /npm (ERR!|error) code (EAI_AGAIN|ENOTFOUND|ECONNRESET|ETIMEDOUT)/ { network = 1 }
-        /curl: \((6|7|28)\)/ { network = 1 }
-        END { print (network && !failed) ? "infra" : "agent_failed" }
-      ' "$log")
+      reason=$(awk -f .github/scripts/check-failure.awk "$log")
     fi ;;
   *) exit 2 ;;
 esac
