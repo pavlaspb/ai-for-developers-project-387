@@ -1,0 +1,108 @@
+[tools]
+java = "temurin-21.0.13.1+2.0.LTS"
+node = "24.24.0"
+
+[tasks."install:frontend"]
+run = "npm --prefix frontend ci --no-audit --no-fund"
+sources = ["frontend/package.json", "frontend/package-lock.json", "mise.toml"]
+outputs = ["frontend/node_modules/.package-lock.json"]
+
+[tasks."dev:backend"]
+dir = "backend"
+run = "./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.address=127.0.0.1"
+
+[tasks."dev:frontend"]
+depends = ["generate:sdk"]
+dir = "frontend"
+run = "npm run dev -- --host 127.0.0.1"
+
+[tasks."lint:backend"]
+description = "Проверить основной и тестовый Java-код через Error Prone"
+dir = "backend"
+run = "./mvnw -B -ntp test-compile"
+
+[tasks."lint:frontend"]
+depends = ["generate:sdk"]
+dir = "frontend"
+run = "npm run lint -- --deny-warnings"
+
+[tasks.lint]
+depends = ["lint:backend", "lint:frontend"]
+
+[tasks."test:backend"]
+description = "Запустить тесты JUnit"
+dir = "backend"
+run = "./mvnw -B -ntp test"
+
+[tasks."test:frontend"]
+depends = ["generate:sdk"]
+dir = "frontend"
+run = "npm test"
+
+[tasks.test]
+depends = ["test:backend", "test:frontend"]
+
+[tasks."check:backend"]
+depends = ["build:frontend", "install:chromium"]
+description = "Заново скомпилировать весь Java-код с Error Prone, запустить JUnit и собрать JAR"
+dir = "backend"
+run = "./mvnw -B -ntp clean verify"
+
+[tasks."build:frontend"]
+description = "Проверить типы TypeScript и собрать фронтенд через Vite"
+depends = ["generate:sdk"]
+dir = "frontend"
+run = "npm run build"
+
+[tasks.check]
+description = "Сверить OpenAPI, собрать приложение, запустить линтеры и все тесты с Chromium"
+run = ["mise run check:openapi", "mise run check:backend ::: lint:frontend ::: test:frontend"]
+
+[tasks."check:openapi"]
+depends = ["install:contract"]
+run = """
+set -eu
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/openapi.yaml"; rmdir "$tmp"' EXIT
+contract/node_modules/.bin/tsp compile contract --output-dir "$tmp"
+diff -u contract/openapi.yaml "$tmp/openapi.yaml"
+"""
+
+[tasks."install:contract"]
+run = "npm --prefix contract ci --no-audit --no-fund"
+sources = ["contract/package.json", "contract/package-lock.json", "mise.toml"]
+outputs = ["contract/node_modules/.package-lock.json"]
+
+[tasks."generate:openapi"]
+depends = ["install:contract"]
+run = "contract/node_modules/.bin/tsp compile contract --output-dir contract"
+
+[tasks."generate:server"]
+dir = "backend"
+run = "./mvnw -B -ntp generate-sources"
+
+[tasks."generate:sdk"]
+depends = ["install:frontend"]
+run = """
+backend/mvnw -f backend -B -ntp dependency:copy@sdk-cli
+node -e "require('node:fs').rmSync('frontend/.generated', {recursive: true, force: true})"
+java -jar frontend/node_modules/.cache/openapi-generator-cli.jar generate -g typescript-fetch -i contract/openapi.yaml -o frontend/.generated/source
+frontend/node_modules/.bin/tsc -p frontend/tsconfig.sdk.json
+"""
+
+[tasks.generate]
+run = ["mise run generate:openapi", "mise run generate:sdk ::: generate:server"]
+
+[tasks."install:chromium"]
+run = """
+backend/mvnw -f backend -B -ntp org.codehaus.mojo:exec-maven-plugin:3.6.3:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install --only-shell chromium"
+"""
+
+[tasks."check:docker"]
+description = "Собрать Docker-образ и проверить запись в Chromium, повторы и сброс при перезапуске"
+depends = ["install:chromium"]
+run = """
+set -eu
+image=$(docker build --quiet .)
+backend/mvnw -f backend -B -ntp test-compile failsafe:integration-test failsafe:verify -Dit.test=ContainerAcceptance -Dcalendar.image="$image"
+"""

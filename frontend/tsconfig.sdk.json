@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "declaration": true,
+    "rootDir": ".generated/source",
+    "outDir": ".generated/sdk"
+  },
+  "include": [".generated/source/**/*.ts"]
+}
