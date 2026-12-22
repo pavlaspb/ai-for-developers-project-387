@@ -18,7 +18,10 @@ jobs:
           package-manager-cache: false
       - run: npm install --global @opencode/cli@2.5.1
       - name: Ask for a fixed response without checking out the repository
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         run: |
+          : "${OPENCODE_API_KEY:?Missing key}"
           passed=0
           for model in opencode/deepseek-v4.1-flash-free opencode/hy4-flash-free opencode/subq-savant-1.4-free; do
             echo "Testing $model"
@@ -33,7 +36,7 @@ jobs:
               result=HEXLET_OK
             else
               result=$(jq -rs 'last(.[] | select(.type == "error") | .error |
-                "\(.type) HTTP \(.status) \(.message)") // "Unexpected output"' result.jsonl)
+                "\(.type) HTTP \(.status)") // "Unexpected output"' result.jsonl)
             fi
             printf '%s — %s (exit %s)\n' "$model" "$result" "$status" | tee -a "$GITHUB_STEP_SUMMARY"
           done
