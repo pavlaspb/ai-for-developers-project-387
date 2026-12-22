@@ -123,6 +123,30 @@ test('поиск по части имени и псевдонима сохран
   within(meetings[1]).getByText('Борис')
 })
 
+test('поиск учитывает варианты греческой сигмы и ищет спецсимволы буквально', async () => {
+  const bookings = [
+    call,
+    { ...next, guestName: 'ΚΩΣΤΑΣ' },
+    { ...next, id: '224854e4-683a-4049-b30d-c58093353b2d', guestName: 'А.*Б' },
+  ]
+  vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue({ ...schedule, bookings })
+  openSchedule()
+  await screen.findByText('ΚΩΣΤΑΣ')
+  const search = screen.getByRole('searchbox', { name: 'Поиск по имени гостя' })
+
+  for (const value of ['ΚΩΣ', 'κως', '  κωσ  ']) {
+    fireEvent.change(search, { target: { value } })
+    screen.getByText('ΚΩΣΤΑΣ')
+    expect(screen.queryByText('Лиса')).toBeNull()
+    expect(screen.queryByText('А.*Б')).toBeNull()
+  }
+
+  fireEvent.change(search, { target: { value: '.*' } })
+  screen.getByText('А.*Б')
+  expect(screen.queryByText('ΚΩΣΤΑΣ')).toBeNull()
+  expect(screen.queryByText('Лиса')).toBeNull()
+})
+
 test('очистка, пустой запрос и пробелы возвращают всё расписание без обращений к API', async () => {
   const list = vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue(schedule)
   const get = vi.spyOn(BookingsApi.prototype, 'getBooking')

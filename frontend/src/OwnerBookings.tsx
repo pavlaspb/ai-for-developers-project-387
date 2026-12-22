@@ -4,6 +4,10 @@ import { bookingsApi } from './api'
 
 type Schedule = OwnerSchedule & { receivedAt: number, now: number }
 
+function normalizeSearch(value: string) {
+  return value.toLowerCase().replaceAll('ς', 'σ')
+}
+
 export default function OwnerBookings() {
   const [schedule, setSchedule] = useState<Schedule | 'loading' | 'error'>('loading')
   const [query, setQuery] = useState('')
@@ -63,10 +67,10 @@ export default function OwnerBookings() {
   const date = new Intl.DateTimeFormat('ru', { timeZone, dateStyle: 'long' })
   const time = new Intl.DateTimeFormat('ru', { timeZone, timeStyle: 'short' })
   const upcoming = schedule.bookings.filter(booking => booking.end.getTime() > schedule.now)
-  const searchTerm = query.trim().toLowerCase()
+  const searchTerm = normalizeSearch(query.trim())
   const days = new Map<string, UpcomingBooking[]>()
   for (const booking of upcoming) {
-    if (!booking.guestName.toLowerCase().includes(searchTerm)) continue
+    if (!normalizeSearch(booking.guestName).includes(searchTerm)) continue
     const day = date.format(booking.start)
     if (!days.has(day)) days.set(day, [])
     days.get(day)?.push(booking)
