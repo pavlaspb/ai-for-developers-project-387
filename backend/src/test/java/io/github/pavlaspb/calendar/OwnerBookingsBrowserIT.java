@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Tracing;
@@ -29,7 +30,7 @@ class OwnerBookingsBrowserIT {
 	}
 
 	@Test
-	void guestConfirmsInTokyoAndOwnerSeesOneCallInBelgrade(@LocalServerPort int port) {
+	void guestConfirmsInTokyoAndOwnerFindsCallsByGuestInBelgrade(@LocalServerPort int port) {
 		String site = "http://127.0.0.1:" + port;
 		var json = JsonMapper.shared();
 		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
@@ -53,13 +54,7 @@ class OwnerBookingsBrowserIT {
 			assertThat(guest).hasURL(site + "/book");
 			assertThat(guest.getByText("Знакомство")).isVisible();
 			assertThat(guest.getByText("30 минут")).isVisible();
-			guest.getByText("Выбрать время").click();
-			guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("6 марта 2027 г.").setExact(true)).click();
-			guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("01:15–01:45")).click();
-			var form = guest.getByRole(AriaRole.FORM);
-			form.getByLabel("Имя или псевдоним").fill("Лиса");
-			form.getByLabel("Email").fill("fox@example.org");
-			form.getByLabel("Комментарий").fill("Обсудим проект");
+			var form = fillBookingForm(guest, "01:15–01:45", "Лиса", "fox@example.org", "Обсудим проект");
 			var post = guest.waitForResponse(r -> r.url().endsWith("/api/bookings")
 					&& r.request().method().equals("POST"), () -> form.getByText("Подтвердить запись").click());
 			assertEquals(201, post.status());
@@ -90,8 +85,42 @@ class OwnerBookingsBrowserIT {
 			assertThat(row).containsText("fox@example.org");
 			assertThat(row).containsText("Обсудим проект");
 			assertEquals(true, owner.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
+
+			guest.navigate(site + "/book");
+			fillBookingForm(guest, "00:15–00:45", "Сова", "owl@example.org", "Вопросы по встрече")
+					.getByText("Подтвердить запись").click();
+			assertThat(guest.getByText("Запись подтверждена")).isVisible();
+
+			owner.getByText("Обновить").click();
+			assertThat(row).hasCount(2);
+			var search = owner.getByLabel("Поиск по имени гостя");
+			search.fill("  оВ  ");
+			assertThat(row).hasCount(1);
+			assertThat(row).containsText("Сова");
+			assertThat(owner.getByText("Лиса")).hasCount(0);
+			row.getByText("Подробнее").click();
+			assertThat(row).containsText("owl@example.org");
+			assertThat(row).containsText("Вопросы по встрече");
+			assertThat(search).hasValue("  оВ  ");
+
+			owner.getByText("Обновить").click();
+			assertThat(search).hasValue("");
+			assertThat(row).hasCount(2);
+			assertThat(owner.getByText("Лиса")).isVisible();
+			assertThat(owner.getByText("Сова")).isVisible();
 			owner.context().tracing().stop(new Tracing.StopOptions()
 					.setPath(Path.of("target", "owner-bookings-trace.zip")));
 		}
+	}
+
+	private static Locator fillBookingForm(Page guest, String slot, String name, String email, String comment) {
+		guest.getByText("Выбрать время").click();
+		guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("6 марта 2027 г.").setExact(true)).click();
+		guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(slot)).click();
+		var form = guest.getByRole(AriaRole.FORM);
+		form.getByLabel("Имя или псевдоним").fill(name);
+		form.getByLabel("Email").fill(email);
+		form.getByLabel("Комментарий").fill(comment);
+		return form;
 	}
 }
