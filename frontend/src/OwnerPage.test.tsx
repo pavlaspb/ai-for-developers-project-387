@@ -26,6 +26,11 @@ const call = {
   guestName: 'Лиса',
   title: 'Знакомство',
 }
+const next = {
+  ...call, id: '7bbe91df-731a-44fc-b8b3-6b2e222ed71a', guestName: 'Волк',
+  start: call.end, end: new Date('2027-03-05T10:00:00Z'),
+}
+
 const schedule = {
   serverNow: new Date('2027-03-05T09:15:00Z'),
   ownerTimeZone: 'Europe/Belgrade',
@@ -43,6 +48,7 @@ test('встречи в Белграде загружаются при откр�
     .mockRejectedValueOnce(new Error())
     .mockResolvedValueOnce({ ...schedule, bookings: [] })
     .mockResolvedValueOnce(schedule)
+    .mockRejectedValueOnce(new Error())
     .mockResolvedValueOnce({ ...schedule, bookings: [] })
   openSchedule()
   screen.getByText(/при перезапуске/i)
@@ -55,8 +61,38 @@ test('встречи в Белграде загружаются при откр�
   screen.getByRole('heading', { name: /5 марта 2027/ })
   screen.getByText('10:00–10:30')
   screen.getByText('Знакомство')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'лис' } })
   fireEvent.click(screen.getByRole('button', { name: 'Обновить' }))
+  await screen.findByText('Не удалось загрузить встречи')
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
   await screen.findByText('Предстоящих встреч нет')
+  screen.getByDisplayValue('')
+})
+
+test.each([
+  { cause: 'кнопка «Обновить»', reload: () => fireEvent.click(screen.getByRole('button', { name: 'Обновить' })) },
+  { cause: 'возврат фокуса', reload: () => fireEvent.focus(window) },
+  { cause: 'возврат видимости', reload: () => fireEvent(document, new Event('visibilitychange')) },
+  {
+    cause: 'возврат на вкладку встреч',
+    reload: async () => {
+      vi.spyOn(MeetingTypesApi.prototype, 'listMeetingTypes').mockResolvedValue([])
+      fireEvent.click(screen.getByRole('tab', { name: 'Типы встреч' }))
+      await screen.findByText('Типов встреч пока нет')
+      fireEvent.click(screen.getByRole('tab', { name: 'Встречи' }))
+    },
+  },
+])('$cause сбрасывает поиск и показывает новую встречу', async ({ reload }) => {
+  vi.spyOn(BookingsApi.prototype, 'listBookings')
+    .mockResolvedValueOnce(schedule)
+    .mockResolvedValueOnce({ ...schedule, bookings: [call, next] })
+  openSchedule()
+  const search = await screen.findByRole('searchbox', { name: 'Поиск по имени гостя' })
+  fireEvent.change(search, { target: { value: 'лис' } })
+  await reload()
+  await screen.findByText('Волк')
+  screen.getByText('Лиса')
+  screen.getByDisplayValue('')
 })
 
 test('поиск по части имени и псевдонима сохраняет порядок встреч и скрывает пустые даты', async () => {
@@ -183,7 +219,8 @@ test('сбой деталей не скрывает список, повтор �
     .mockResolvedValueOnce(details)
     .mockRejectedValueOnce(new ResponseError(Response.json(missing, { status: 404 })))
   openSchedule()
-  await screen.findByText('Лиса')
+  const search = await screen.findByRole('searchbox', { name: 'Поиск по имени гостя' })
+  fireEvent.change(search, { target: { value: 'лис' } })
   expect(get).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Подробнее'))
   await screen.findByText('Не удалось загрузить детали')
@@ -191,18 +228,45 @@ test('сбой деталей не скрывает список, повтор �
   fireEvent.click(screen.getByText('Повторить'))
   await screen.findByText('fox@example.org')
   screen.getByText('Вопрос')
+  screen.getByDisplayValue('лис')
   fireEvent.click(screen.getByText('Скрыть'))
   fireEvent.click(screen.getByText('Подробнее'))
   await screen.findByText('Предстоящих встреч нет')
+  screen.getByDisplayValue('')
   expect(screen.queryByText('Лиса')).toBeNull()
+})
+
+test('при ходе времени поиск сохраняется, начавшаяся встреча помечается и в конце исчезает', async () => {
+  vi.useFakeTimers()
+  const list = vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue({
+    ...schedule, serverNow: new Date('2027-03-05T08:59:59.999Z'), bookings: [call, next],
+  })
+  openSchedule()
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' иС ' } })
+  screen.getByText('Лиса')
+  expect(screen.queryByText('Сейчас')).toBeNull()
+
+  act(() => { vi.advanceTimersByTime(1) })
+  screen.getByDisplayValue(' иС ', { trim: false })
+  within(screen.getByRole('listitem')).getByText('Сейчас')
+  screen.getByText('Лиса')
+
+  act(() => { vi.advanceTimersByTime(30 * 60_000) })
+  screen.getByDisplayValue(' иС ', { trim: false })
+  screen.getByText('Встреч с таким именем гостя не найдено')
+  expect(screen.queryByRole('listitem')).toBeNull()
+  expect(screen.queryByRole('heading', { level: 2 })).toBeNull()
+
+  act(() => { vi.advanceTimersByTime(30 * 60_000) })
+  screen.getByDisplayValue(' иС ', { trim: false })
+  screen.getByText('Предстоящих встреч нет')
+  expect(screen.queryByText('Встреч с таким именем гостя не найдено')).toBeNull()
+  expect(list).toHaveBeenCalledTimes(1)
 })
 
 test.each([false, true])('в 10:30 статус переходит к соседней встрече, задержка деталей — %s', async late => {
   vi.useFakeTimers()
-  const next = {
-    ...call, id: '7bbe91df-731a-44fc-b8b3-6b2e222ed71a', guestName: 'Волк',
-    start: call.end, end: new Date('2027-03-05T10:00:00Z'),
-  }
   vi.spyOn(BookingsApi.prototype, 'listBookings').mockResolvedValue({
     ...schedule, serverNow: new Date('2027-03-05T09:29:59.999Z'), bookings: [call, next],
   })

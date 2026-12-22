@@ -29,7 +29,7 @@ class OwnerBookingsBrowserIT {
 	}
 
 	@Test
-	void guestConfirmsInTokyoAndOwnerSeesOneCallInBelgrade(@LocalServerPort int port) {
+	void guestConfirmsInTokyoAndOwnerFindsCallsByGuestInBelgrade(@LocalServerPort int port) {
 		String site = "http://127.0.0.1:" + port;
 		var json = JsonMapper.shared();
 		try (var playwright = Playwright.create(); var browser = playwright.chromium().launch()) {
@@ -90,6 +90,34 @@ class OwnerBookingsBrowserIT {
 			assertThat(row).containsText("fox@example.org");
 			assertThat(row).containsText("Обсудим проект");
 			assertEquals(true, owner.evaluate("document.documentElement.scrollWidth <= window.innerWidth"));
+
+			guest.navigate(site + "/book");
+			guest.getByText("Выбрать время").click();
+			guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("6 марта 2027 г.").setExact(true)).click();
+			guest.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("00:15–00:45")).click();
+			form.getByLabel("Имя или псевдоним").fill("Сова");
+			form.getByLabel("Email").fill("owl@example.org");
+			form.getByLabel("Комментарий").fill("Вопросы по встрече");
+			form.getByText("Подтвердить запись").click();
+			assertThat(guest.getByText("Запись подтверждена")).isVisible();
+
+			owner.getByText("Обновить").click();
+			assertThat(row).hasCount(2);
+			var search = owner.getByLabel("Поиск по имени гостя");
+			search.fill("  оВ  ");
+			assertThat(row).hasCount(1);
+			assertThat(row).containsText("Сова");
+			assertThat(owner.getByText("Лиса")).hasCount(0);
+			row.getByText("Подробнее").click();
+			assertThat(row).containsText("owl@example.org");
+			assertThat(row).containsText("Вопросы по встрече");
+			assertThat(search).hasValue("  оВ  ");
+
+			owner.getByText("Обновить").click();
+			assertThat(search).hasValue("");
+			assertThat(row).hasCount(2);
+			assertThat(owner.getByText("Лиса")).isVisible();
+			assertThat(owner.getByText("Сова")).isVisible();
 			owner.context().tracing().stop(new Tracing.StopOptions()
 					.setPath(Path.of("target", "owner-bookings-trace.zip")));
 		}

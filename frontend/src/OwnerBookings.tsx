@@ -16,7 +16,9 @@ export default function OwnerBookings() {
     const { signal } = controller
     bookingsApi.listBookings({ signal }).then(
       result => {
-        if (!signal.aborted) setSchedule({ ...result, receivedAt: performance.now(), now: result.serverNow.getTime() })
+        if (signal.aborted) return
+        setQuery('')
+        setSchedule({ ...result, receivedAt: performance.now(), now: result.serverNow.getTime() })
       },
       () => { if (!signal.aborted) setSchedule('error') },
     )
