@@ -1,0 +1,58 @@
+name: OpenCode triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  triage:
+    if: >-
+      github.repository == 'pavlaspb/ai-for-developers-project-387' &&
+      github.event.issue.user.type == 'User' &&
+      github.event.issue.user.login == 'pavlaspb' &&
+      github.actor == github.event.issue.user.login &&
+      github.triggering_actor == github.actor &&
+      !contains(github.event.issue.labels.*.name, 'ready-for-agent') &&
+      !contains(github.event.issue.labels.*.name, 'ready-for-human') &&
+      !contains(github.event.issue.labels.*.name, 'needs-info') &&
+      !contains(github.event.issue.labels.*.name, 'wontfix')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: opencode-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    env:
+      NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check current labels and read the discussion
+        id: intake
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bash .github/scripts/triage.sh read
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.intake.outputs.pending == 'true'
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install OpenCode
+        if: steps.intake.outputs.pending == 'true'
+        run: npm install --global @opencode/cli@2.5.1
+      - name: Run OpenCode
+        if: steps.intake.outputs.pending == 'true'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: bash .github/scripts/run-opencode.sh triage
+      - name: Publish preliminary triage
+        if: steps.intake.outputs.pending == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/triage.sh publish
