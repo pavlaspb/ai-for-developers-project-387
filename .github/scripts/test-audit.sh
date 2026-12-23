@@ -14,10 +14,19 @@ set -eu
 case "$*" in
   'api --paginate repos/example/calendar/issues?'*) cat "$RUNNER_TEMP/issues" ;;
   'api --paginate repos/example/calendar/issues/19/comments?'*) cat "$RUNNER_TEMP/comments" ;;
+  'api repos/example/calendar/git/ref/heads/main '*) echo "${TIP:-abc}" ;;
+  'api graphql '*)
+    [[ "$*" == *'number=24'* ]] || exit 1
+    jq -n --arg target "${TARGET:-main}" '{data:{repository:{issue:{stateReason:"COMPLETED",
+      timelineItems:{nodes:[{closer:{__typename:"PullRequest",number:25,mergedAt:"2026-01-01",
+      repository:{nameWithOwner:"example/calendar"},baseRefName:$target}}]}}}}}' ;;
   'issue create --label needs-triage --title '*)
     echo create >> "$RUNNER_TEMP/writes"
-    jq -n --arg body "$8" '[{number:24,title:"Edited",body:$body,user:{login:"github-actions[bot]"}}]' > "$RUNNER_TEMP/issues"
-    echo https://github.com/example/calendar/issues/24 ;;
+    number=${NEXT:-24}
+    jq --argjson number "$number" --arg body "$8" '. + [{number:$number,title:"Edited",state:"open",
+      body:$body,user:{login:"github-actions[bot]"}}]' "$RUNNER_TEMP/issues" > "$RUNNER_TEMP/new"
+    mv "$RUNNER_TEMP/new" "$RUNNER_TEMP/issues"
+    echo "https://github.com/example/calendar/issues/$number" ;;
   'issue comment 19 --body '*)
     echo comment >> "$RUNNER_TEMP/writes"
     jq -n --arg body "$5" '[{user:{login:"github-actions[bot]"},body:$body}]' > "$RUNNER_TEMP/comments" ;;
@@ -55,3 +64,41 @@ audit ok ok 0
 audit ok ok 0
 [[ $(cat "$RUNNER_TEMP/writes") == $'create\ncomment\ncomment' ]]
 echo "Audit publication tests passed"
+
+# A closed issue alone does not prove recovery, even if a PR closed it.
+jq '.[0].state = "closed"' "$RUNNER_TEMP/issues" > "$RUNNER_TEMP/new"
+mv "$RUNNER_TEMP/new" "$RUNNER_TEMP/issues"
+audit missing missing 24
+[[ $(grep -c create "$RUNNER_TEMP/writes") == 1 ]]
+TARGET=feature audit ok ok 0
+audit missing missing 24
+[[ $(grep -c create "$RUNNER_TEMP/writes") == 1 ]]
+
+# Recheck on main after the fix, skip a failed collection, then observe a regression.
+audit ok ok 0
+cp "$RUNNER_TEMP/comments" "$RUNNER_TEMP/confirmed"
+# A failed build produces a separate artifact and does not invalidate the last good result.
+printf '#!/usr/bin/env bash\nexit 1\n' > "$RUNNER_TEMP/mise"
+chmod +x "$RUNNER_TEMP/mise"
+if bash .github/scripts/collect-audit.sh; then
+  echo "Missing data accepted"
+  exit 1
+fi
+jq -e '.result == "unavailable"' "$RUNNER_TEMP/home/report.json" >/dev/null
+grep -q 'Нет данных' "$GITHUB_STEP_SUMMARY"
+if audit unavailable ok 0 > "$RUNNER_TEMP/invalid"; then exit 1; fi
+if TIP=newer audit missing missing 24 > "$RUNNER_TEMP/invalid"; then
+  echo "Stale audit accepted"
+  exit 1
+fi
+cmp "$RUNNER_TEMP/confirmed" "$RUNNER_TEMP/comments"
+NEXT=26 audit missing missing 24
+jq -e 'length == 2 and last.state == "open" and
+  (last.body | contains("/issues/24") and contains("/pull/25") and contains("Повторное"))' \
+  "$RUNNER_TEMP/issues" >/dev/null
+grep -q '#26' "$RUNNER_TEMP/comments"
+cp "$RUNNER_TEMP/writes" "$RUNNER_TEMP/before"
+NEXT=27 audit missing missing 24
+NEXT=27 audit missing missing 0
+cmp "$RUNNER_TEMP/before" "$RUNNER_TEMP/writes"
+echo "Regression linked to issue #24 and PR #25 once, repeat skipped (fixtures)"

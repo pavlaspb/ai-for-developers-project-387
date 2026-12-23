@@ -17,7 +17,7 @@ gh api --paginate "$api?state=all&per_page=100" |
       | ([$text | match("description|описани"; "i")][0]) as $match
       | select($known or $match != null)
       | ([0, (($match.offset // 0) - 160)] | max) as $start
-      | {number, title, known: $known, context: $text[$start:$start+400]} ]
+      | {number, title, state, closed_at, known: $known, context: $text[$start:$start+400]} ]
   ' > "$issues.current"
 
 if [[ $1 == read ]]; then
@@ -48,10 +48,51 @@ details="Календарь звонков · главная страница / 
 Сборка $GITHUB_SHA · [Запуск]($run) · [HTML и report.json]($REPORT_URL)
 
 OpenCode · $summary"
+base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+last=$(gh api --paginate "$api/$journal/comments?per_page=100" |
+  jq -sr '[.[][] | select(.user.login == "github-actions[bot]") | .body
+    | select(startswith("<!-- calendar-audit:home:")) | split("\n")[0]] | last // ""')
+
+# Prefer an open finding, then the most recent closed one. Include manual matches.
+candidate=$(jq -r .issue "$reply")
+if [[ $last =~ ^"<!-- calendar-audit:home:missing Задача по находке — #"([0-9]+)" -->"$ ||
+      $last =~ ^"<!-- calendar-audit:home:ok fix="([0-9]+)/[0-9]+" -->"$ ]]; then
+  previous=${BASH_REMATCH[1]}
+else
+  previous=0
+fi
+number=$(jq -r --argjson candidate "$candidate" --argjson previous "$previous" '
+  map(select(.known or .number == $candidate or .number == $previous)) |
+  max_by([.state == "open", .known, .number]).number // 0' "$issues")
+pr=0
+if jq -e --argjson n "$number" 'any(.[]; .number == $n and .state == "closed")' "$issues" >/dev/null; then
+  pr=$(bash .github/scripts/audit-fix.sh "$number")
+fi
+
+# Re-running an older workflow must never turn an old build into a new observation.
+tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+if [[ $tip != "$GITHUB_SHA" ]]; then
+  echo "::error::Stale audit. Run again on the current main."
+  exit 1
+fi
+
 finding=''
+state="<!-- calendar-audit:home:ok  -->"
+if [[ $pr != 0 ]]; then
+  proof="<!-- calendar-audit:home:ok fix=$number/$pr -->"
+  links="[Задача #$number]($base/issues/$number) · [Исправляющий PR #$pr]($base/pull/$pr)"
+  if [[ $result == ok ]]; then
+    state=$proof
+    finding="Исправление подтверждено проверкой сборки. $links"
+  elif [[ $last == "$proof" ]]; then
+    title="Повторное появление проблемы — нет описания главной страницы после PR #$pr"
+    details="$details
+
+Повторное появление после успешной проверки исправления. $links"
+    number=0
+  fi
+fi
 if [[ $result == missing ]]; then
-  number=$(jq -r 'first(.[] | select(.known) | .number) // 0' "$issues")
-  if [[ $number == 0 ]]; then number=$(jq -r .issue "$reply"); fi
   if [[ $number == 0 ]]; then
     url=$(gh issue create --label needs-triage --title "$title" --body "$marker
 $details
@@ -61,13 +102,9 @@ $details
     [[ $number =~ ^[0-9]+$ ]]
   fi
   finding="Задача по находке — #$number"
+  state="<!-- calendar-audit:home:missing $finding -->"
 fi
 
-# Compare only the last recorded state. A recovery after a failure is new information.
-state="<!-- calendar-audit:home:$result $finding -->"
-last=$(gh api --paginate "$api/$journal/comments?per_page=100" |
-  jq -sr '[.[][] | select(.user.login == "github-actions[bot]") | .body
-    | select(startswith("<!-- calendar-audit:home:")) | split("\n")[0]] | last // ""')
 printf '%s\n\n%s\n' "$details" "$finding" >> "$GITHUB_STEP_SUMMARY"
 if [[ $last == "$state" ]]; then
   echo "Результат не изменился. Повторная публикация пропущена." >> "$GITHUB_STEP_SUMMARY"
