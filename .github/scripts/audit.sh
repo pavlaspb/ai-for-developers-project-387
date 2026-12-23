@@ -16,7 +16,7 @@ gh api --paginate "$api?state=all&per_page=100" |
          (.user.login == "github-actions[bot]" and ((.body // "") | contains($marker)))) as $known
       | select($known or
           (($text | test("главн|home ?page"; "i")) and
-           ($text | test("meta.{0,24}description|мета.{0,24}описани|описание главной"; "i"))))
+           ($text | test("description|описани"; "i"))))
       | {number, title, known: $known} ]
   ' > "$issues.current"
 
