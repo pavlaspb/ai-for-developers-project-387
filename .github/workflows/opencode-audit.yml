@@ -23,6 +23,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,14 +32,11 @@ jobs:
         with:
           version: '2026.12.8'
       - name: Build and inspect static HTML
-        run: |
-          mise run build:frontend
-          mkdir "$RUNNER_TEMP/home"
-          cp frontend/dist/index.html "$RUNNER_TEMP/home/"
-          node frontend/audit.mjs > "$RUNNER_TEMP/home/report.json"
-          cat "$RUNNER_TEMP/home/report.json"
+        id: inspect
+        run: bash .github/scripts/collect-audit.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: evidence
+        if: "!cancelled() && (steps.inspect.outcome == 'success' || steps.inspect.outcome == 'failure')"
         with:
           name: home-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/home/
