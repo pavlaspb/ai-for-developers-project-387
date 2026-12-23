@@ -14,13 +14,23 @@ set -eu
 case "$*" in
   'api --paginate repos/example/calendar/issues?'*) cat "$RUNNER_TEMP/issues" ;;
   'api --paginate repos/example/calendar/issues/19/comments?'*) cat "$RUNNER_TEMP/comments" ;;
-  'api repos/example/calendar/git/ref/heads/main '*) echo "${TIP:-abc}" ;;
+  'api repos/example/calendar/git/ref/heads/main '*)
+    if [[ -n ${MOVE_AFTER_CREATE:-} && -f "$RUNNER_TEMP/created" ]]; then
+      echo newer
+    else
+      echo "${TIP:-abc}"
+    fi ;;
   'api graphql '*)
-    [[ "$*" == *'number=24'* ]] || exit 1
+    if [[ "$*" == *'number=22'* ]]; then
+      echo manual >> "$RUNNER_TEMP/lookups"
+    else
+      [[ "$*" == *'number=24'* ]] || exit 1
+    fi
     jq -n --arg target "${TARGET:-main}" '{data:{repository:{issue:{stateReason:"COMPLETED",
       timelineItems:{nodes:[{closer:{__typename:"PullRequest",number:25,mergedAt:"2026-01-01",
       repository:{nameWithOwner:"example/calendar"},baseRefName:$target}}]}}}}}' ;;
   'issue create --label needs-triage --title '*)
+    touch "$RUNNER_TEMP/created"
     echo create >> "$RUNNER_TEMP/writes"
     number=${NEXT:-24}
     jq --argjson number "$number" --arg body "$8" '. + [{number:$number,title:"Edited",state:"open",
@@ -102,3 +112,24 @@ NEXT=27 audit missing missing 24
 NEXT=27 audit missing missing 0
 cmp "$RUNNER_TEMP/before" "$RUNNER_TEMP/writes"
 echo "Regression linked to issue #24 and PR #25 once, repeat skipped (fixtures)"
+
+# A previous manual match closed later than the bot issue, despite its lower number.
+jq '.[0].closed_at = "2026-01-01" | .[0:1] + [{number:22,title:"SEO description",state:"closed",
+  closed_at:"2026-01-02"}]' "$RUNNER_TEMP/issues" > "$RUNNER_TEMP/new"
+mv "$RUNNER_TEMP/new" "$RUNNER_TEMP/issues"
+audit missing missing 22
+audit ok ok 0
+grep -q 'fix=22/25' "$RUNNER_TEMP/comments" || { echo "Wrong closed issue"; exit 1; }
+
+# If the branch advances after issue creation, skip the stale journal entry.
+mv "$RUNNER_TEMP/created" "$RUNNER_TEMP/earlier"
+cp "$RUNNER_TEMP/comments" "$RUNNER_TEMP/confirmed"
+if MOVE_AFTER_CREATE=1 NEXT=28 audit missing missing 22 > "$RUNNER_TEMP/invalid"; then
+  echo "Stale journal update accepted"
+  exit 1
+fi
+cmp "$RUNNER_TEMP/confirmed" "$RUNNER_TEMP/comments"
+NEXT=29 audit missing missing 22
+grep -q '#28' "$RUNNER_TEMP/comments"
+[[ $(jq length "$RUNNER_TEMP/issues") == 3 ]]
+echo "Latest fix selected and partial publication recovered without duplicates"

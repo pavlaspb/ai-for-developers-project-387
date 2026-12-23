@@ -63,18 +63,21 @@ else
 fi
 number=$(jq -r --argjson candidate "$candidate" --argjson previous "$previous" '
   map(select(.known or .number == $candidate or .number == $previous)) |
-  max_by([.state == "open", .known, .number]).number // 0' "$issues")
+  max_by([.state == "open", .closed_at, .known, .number]).number // 0' "$issues")
 pr=0
 if jq -e --argjson n "$number" 'any(.[]; .number == $n and .state == "closed")' "$issues" >/dev/null; then
   pr=$(bash .github/scripts/audit-fix.sh "$number")
 fi
 
-# Re-running an older workflow must never turn an old build into a new observation.
-tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-if [[ $tip != "$GITHUB_SHA" ]]; then
-  echo "::error::Stale audit. Run again on the current main."
-  exit 1
-fi
+# GitHub has no atomic compare-and-write across Git refs and Issues.
+check_main() {
+  local tip
+  tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+  if [[ $tip != "$GITHUB_SHA" ]]; then
+    echo "::error::Stale audit. Run again on the current main."
+    exit 1
+  fi
+}
 
 finding=''
 state="<!-- calendar-audit:home:ok  -->"
@@ -94,6 +97,7 @@ if [[ $pr != 0 ]]; then
 fi
 if [[ $result == missing ]]; then
   if [[ $number == 0 ]]; then
+    check_main
     url=$(gh issue create --label needs-triage --title "$title" --body "$marker
 $details
 
@@ -109,6 +113,7 @@ printf '%s\n\n%s\n' "$details" "$finding" >> "$GITHUB_STEP_SUMMARY"
 if [[ $last == "$state" ]]; then
   echo "Результат не изменился. Повторная публикация пропущена." >> "$GITHUB_STEP_SUMMARY"
 else
+  check_main
   gh issue comment "$journal" --body "$state
 $details
 
