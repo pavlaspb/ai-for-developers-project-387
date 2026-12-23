@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 
-export function audit(html) {
+function readBundle(src) {
+  return readFileSync(new URL(`./dist${src}`, import.meta.url), 'utf8')
+}
+
+export function audit(html, loadBundle = readBundle) {
   const { document } = new JSDOM(html).window
-  if (!document.querySelector('#root') || !document.querySelector('script[type="module"][src]')) {
+  const src = document.querySelector('script[type="module"][src]')?.getAttribute('src')
+  if (!document.querySelector('#root') || !/^\/assets\/index-[\w-]+\.js$/.test(src)
+    || !loadBundle(src).includes('Календарь звонков')) {
     throw new Error('Нет данных для аудита — не найдена точка входа календаря')
   }
 

@@ -34,6 +34,15 @@ audit() {
   bash .github/scripts/audit.sh publish
 }
 
+echo '[{"number":30,"title":"Поиск встречи"}]' > "$RUNNER_TEMP/issues"
+if audit missing missing 30 > "$RUNNER_TEMP/invalid"; then
+  echo "Unrelated issue accepted"
+  exit 1
+fi
+echo '[{"number":30,"title":"Поиск встречи"},{"number":31,"title":"Главная без meta description"}]' > "$RUNNER_TEMP/issues"
+bash .github/scripts/audit.sh read
+jq -e 'map(.number) == [31]' "$RUNNER_TEMP/audit-issues.json" >/dev/null
+echo '[]' > "$RUNNER_TEMP/issues"
 audit missing missing 0
 grep -q 'Запуск' "$RUNNER_TEMP/issues"
 grep -q '#24' "$RUNNER_TEMP/comments"

@@ -11,8 +11,13 @@ api="repos/$GITHUB_REPOSITORY/issues"
 gh api --paginate "$api?state=all&per_page=100" |
   jq -sc --argjson journal "$journal" --arg marker "$marker" --arg title "$title" '
     [ .[][] | select(.pull_request == null and .number != $journal)
-      | {number, title, known: (.title == $title or
-        (.user.login == "github-actions[bot]" and ((.body // "") | contains($marker))))} ]
+      | (.title + " " + (.body // "")) as $text
+      | (.title == $title or
+         (.user.login == "github-actions[bot]" and ((.body // "") | contains($marker)))) as $known
+      | select($known or
+          (($text | test("главн|home ?page"; "i")) and
+           ($text | test("meta.{0,24}description|мета.{0,24}описани|описание главной"; "i"))))
+      | {number, title, known: $known} ]
   ' > "$issues.current"
 
 if [[ $1 == read ]]; then
