@@ -14,10 +14,10 @@ gh api --paginate "$api?state=all&per_page=100" |
       | (.title + " " + (.body // "")) as $text
       | (.title == $title or
          (.user.login == "github-actions[bot]" and ((.body // "") | contains($marker)))) as $known
-      | select($known or
-          (($text | test("главн|home ?page"; "i")) and
-           ($text | test("description|описани"; "i"))))
-      | {number, title, known: $known} ]
+      | ([$text | match("description|описани"; "i")][0]) as $match
+      | select($known or $match != null)
+      | ([0, (($match.offset // 0) - 160)] | max) as $start
+      | {number, title, known: $known, context: $text[$start:$start+400]} ]
   ' > "$issues.current"
 
 if [[ $1 == read ]]; then

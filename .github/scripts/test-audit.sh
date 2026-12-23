@@ -39,9 +39,9 @@ if audit missing missing 30 > "$RUNNER_TEMP/invalid"; then
   echo "Unrelated issue accepted"
   exit 1
 fi
-echo '[{"number":30,"title":"Поиск встречи"},{"number":31,"title":"Главная без meta description"},{"number":32,"title":"На главной странице отсутствует description"}]' > "$RUNNER_TEMP/issues"
+echo '[{"number":30,"title":"Поиск встречи"},{"number":31,"title":"Главная без meta description"},{"number":32,"title":"На главной странице отсутствует description"},{"number":33,"title":"SEO","body":"На странице / отсутствует meta description"}]' > "$RUNNER_TEMP/issues"
 bash .github/scripts/audit.sh read
-jq -e 'map(.number) == [31,32]' "$RUNNER_TEMP/audit-issues.json" >/dev/null
+jq -e 'map(.number) == [31,32,33] and (last.context | contains("На странице /"))' "$RUNNER_TEMP/audit-issues.json" >/dev/null
 echo '[]' > "$RUNNER_TEMP/issues"
 audit missing missing 0
 grep -q 'Запуск' "$RUNNER_TEMP/issues"
