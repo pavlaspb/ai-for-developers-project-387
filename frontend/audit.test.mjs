@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import home from './index.html?raw'
 import { audit } from './audit.mjs'
 
 function page(head) {
@@ -22,4 +23,11 @@ test('страница ошибки не подтверждает наличие
 test('другая сборка с таким же корневым элементом не проходит аудит', () => {
   const html = page('<meta name="description" content="Чужая страница">')
   expect(() => audit(html, () => 'Другое приложение')).toThrow('Нет данных')
+})
+
+test('исходный HTML календаря содержит одно непустое описание до запуска React', () => {
+  const document = new DOMParser().parseFromString(home, 'text/html')
+  const tags = document.head.querySelectorAll('meta[name="description" i]')
+  expect(tags).toHaveLength(1)
+  expect(tags[0].content.trim()).not.toBe('')
 })
