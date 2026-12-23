@@ -133,3 +133,21 @@ NEXT=29 audit missing missing 22
 grep -q '#28' "$RUNNER_TEMP/comments"
 [[ $(jq length "$RUNNER_TEMP/issues") == 3 ]]
 echo "Latest fix selected and partial publication recovered without duplicates"
+
+# A squash commit can be the closer instead of the PR itself (observed on issue 21).
+cat > "$RUNNER_TEMP/gh" <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+[[ "$1 $2" == "api graphql" ]]
+jq -n --arg sha "${MERGE_SHA:-abc}" --arg repo "${REPO:-example/calendar}" '
+  {data:{repository:{issue:{stateReason:"COMPLETED",timelineItems:{nodes:[{closer:{
+    __typename:"Commit",oid:"abc",associatedPullRequests:{nodes:[
+      {number:44,mergedAt:"2026-01-02",repository:{nameWithOwner:$repo},baseRefName:"main",mergeCommit:{oid:"other"}},
+      {number:45,mergedAt:"2026-01-02",repository:{nameWithOwner:$repo},baseRefName:"main",mergeCommit:{oid:$sha}}
+    ]}
+  }}]}}}}}'
+MOCK
+[[ $(bash .github/scripts/audit-fix.sh 41) == 45 ]] || { echo "Missing squash link"; exit 1; }
+[[ $(MERGE_SHA=other bash .github/scripts/audit-fix.sh 41) == 0 ]]
+[[ $(REPO=other/calendar bash .github/scripts/audit-fix.sh 41) == 0 ]]
+echo "Squash closer verified against exact merge commit and repository"
