@@ -1,0 +1,60 @@
+name: OpenCode audit
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: opencode-home-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: >-
+      github.repository == 'pavlaspb/ai-for-developers-project-387' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.actor == 'pavlaspb' && github.triggering_actor == github.actor))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: '2026.12.8'
+      - name: Build and inspect static HTML
+        run: |
+          mise run build:frontend
+          mkdir "$RUNNER_TEMP/home"
+          cp frontend/dist/index.html "$RUNNER_TEMP/home/"
+          node frontend/audit.mjs > "$RUNNER_TEMP/home/report.json"
+          cat "$RUNNER_TEMP/home/report.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: evidence
+        with:
+          name: home-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/home/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Find previous issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/audit.sh read
+      - run: npm install --global @opencode/cli@2.5.1
+      - name: Analyse report and choose an action
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: timeout 5m bash .github/scripts/run-opencode.sh audit
+      - name: Publish the decision once
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORT_URL: ${{ steps.evidence.outputs.artifact-url }}
+        run: bash .github/scripts/audit.sh publish
